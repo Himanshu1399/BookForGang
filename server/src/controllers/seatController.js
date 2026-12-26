@@ -1,8 +1,29 @@
 import crypto from 'crypto';
 import Show from '../models/Show.js';
 import SeatClaim from '../models/SeatClaim.js';
+import Booking from '../models/Booking.js';
 
 const HOLD_DURATION_MS = 5 * 60 * 1000;
+
+async function findActivePendingBooking(userId, showId, now) {
+  const pending = await Booking.findOne({
+    user: userId,
+    show: showId,
+    status: 'pending',
+  })
+    .sort({ createdAt: -1 })
+    .select('_id holdId checkoutUrl');
+
+  if (!pending) return null;
+
+  const hasActiveHold = await SeatClaim.exists({
+    holdId: pending.holdId,
+    status: 'held',
+    expiresAt: { $gt: now },
+  });
+
+  return hasActiveHold ? pending : null;
+}
 
 function createError(statusCode, message) {
   const err = new Error(message);
@@ -82,6 +103,10 @@ export async function getShowSeats(req, res, next) {
           }
         : null;
 
+    const pendingBooking = currentUserId
+      ? await findActivePendingBooking(currentUserId, show._id, now)
+      : null;
+
     res.status(200).json({
       show,
       layout: {
@@ -90,6 +115,9 @@ export async function getShowSeats(req, res, next) {
       },
       unavailableSeats,
       myHold,
+      pendingBooking: pendingBooking
+        ? { _id: pendingBooking._id, checkoutUrl: pendingBooking.checkoutUrl }
+        : null,
     });
   } catch (error) {
     next(error);
@@ -115,6 +143,16 @@ export async function holdSeats(req, res, next) {
     );
     if (error) {
       return next(createError(400, error));
+    }
+
+    const existingPending = await findActivePendingBooking(req.user._id, show._id, now);
+    if (existingPending) {
+      return res.status(409).json({
+        status: 'error',
+        message: 'You already have a pending booking for this show',
+        pendingBookingId: existingPending._id,
+        checkoutUrl: existingPending.checkoutUrl,
+      });
     }
 
     // Clean up expired holds first; never touch booked seats or active holds.

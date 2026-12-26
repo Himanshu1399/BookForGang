@@ -1,10 +1,10 @@
 import crypto from 'crypto';
 import Booking from '../models/Booking.js';
 import SeatClaim from '../models/SeatClaim.js';
-import { confirmBooking } from '../services/bookingService.js';
+import { confirmBooking, syncPendingBooking } from '../services/bookingService.js';
 import {
   createTurrantPePayment,
-  getTurrantPePaymentStatus,
+  refundTurrantPePayment,
 } from '../services/turrantpeService.js';
 
 function createError(statusCode, message) {
@@ -65,6 +65,17 @@ export async function createTurrantPeCheckout(req, res, next) {
       return next(createError(409, 'Booking is already being processed or completed'));
     }
 
+    if (
+      booking.checkoutUrl &&
+      booking.paymentExpiresAt &&
+      booking.paymentExpiresAt > new Date()
+    ) {
+      return res.status(200).json({
+        checkoutUrl: booking.checkoutUrl,
+        paymentExpiresAt: booking.paymentExpiresAt,
+      });
+    }
+
     const activeHold = await SeatClaim.findOne({
       holdId: booking.holdId,
       status: 'held',
@@ -89,13 +100,16 @@ export async function createTurrantPeCheckout(req, res, next) {
       note: `Booking ${booking._id}`,
     });
 
-    if (data.paymentRequest?.id) {
-      booking.paymentRef = data.paymentRequest.id;
-      await booking.save();
-    }
+    booking.paymentRef = data.paymentRequest?.id || booking.paymentRef;
+    booking.checkoutUrl = data.checkoutUrl || '';
+    booking.paymentExpiresAt = data.paymentRequest?.expires_at
+      ? new Date(data.paymentRequest.expires_at)
+      : activeHold.expiresAt;
+    await booking.save();
 
     res.status(200).json({
-      checkoutUrl: data.checkoutUrl,
+      checkoutUrl: booking.checkoutUrl,
+      paymentExpiresAt: booking.paymentExpiresAt,
       paymentRequest: data.paymentRequest,
     });
   } catch (error) {
@@ -133,7 +147,7 @@ export async function handleTurrantPeWebhook(req, res, next) {
     }
 
     const { type, data = {} } = req.body || {};
-    if (type !== 'payment.succeeded') {
+    if (type !== 'payment.succeeded' && type !== 'payment.refunded') {
       return res.status(200).json({ received: true });
     }
 
@@ -146,16 +160,48 @@ export async function handleTurrantPeWebhook(req, res, next) {
       return next(createError(400, 'Webhook amount mismatch'));
     }
 
-    // Duplicate webhooks are harmless once the booking is no longer pending.
-    if (booking.status !== 'pending') {
+    if (type === 'payment.succeeded') {
+      if (booking.status === 'expired') {
+        booking.status = 'refund_required';
+        booking.paymentRef = data.paymentId || data.paymentRequestId || booking.paymentRef;
+        await booking.save();
+
+        try {
+          await refundTurrantPePayment(String(booking._id));
+        } catch (err) {
+          console.error('Expired booking refund error:', err.message);
+        }
+
+        return res.status(200).json({ received: true, status: 'refund_required' });
+      }
+
+      // Duplicate webhooks are harmless once the booking is no longer pending.
+      if (booking.status !== 'pending') {
+        return res.status(200).json({ received: true, status: booking.status });
+      }
+
+      await confirmBooking(
+        booking._id,
+        'success',
+        data.paymentId || data.paymentRequestId || ''
+      );
+      return res.status(200).json({ received: true });
+    }
+
+    // Handle payment.refunded idempotently: if already cancelled, do nothing.
+    if (booking.status === 'cancelled') {
       return res.status(200).json({ received: true, status: booking.status });
     }
 
-    await confirmBooking(
-      booking._id,
-      'success',
-      data.paymentId || data.paymentRequestId || ''
-    );
+    if (
+      booking.status === 'confirmed' ||
+      booking.status === 'cancelling' ||
+      booking.status === 'refund_required'
+    ) {
+      booking.status = 'cancelled';
+      await booking.save();
+      await SeatClaim.deleteMany({ holdId: booking.holdId });
+    }
 
     res.status(200).json({ received: true });
   } catch (error) {
@@ -174,18 +220,8 @@ export async function syncTurrantPeStatus(req, res, next) {
       return next(createError(403, 'Forbidden: not your booking'));
     }
 
-    if (booking.status === 'pending' && process.env.PAYMENT_MODE === 'turrantpe') {
-      const { paymentRequest } = await getTurrantPePaymentStatus(String(booking._id));
-
-      if (paymentRequest?.status === 'PAID') {
-        await confirmBooking(
-          booking._id,
-          'success',
-          paymentRequest.payment_id || paymentRequest.id || ''
-        );
-      } else if (paymentRequest?.status === 'EXPIRED') {
-        await confirmBooking(booking._id, 'failure', paymentRequest.id || '');
-      }
+    if (booking.status === 'pending') {
+      await syncPendingBooking(booking);
     }
 
     const updated = await Booking.findById(booking._id).populate({

@@ -122,9 +122,23 @@ export default function BookingResult() {
         </dl>
 
         <div className="mt-6 flex flex-wrap gap-3">
+          {booking.status === 'confirmed' && (
+            <Link
+              to={`/tickets/${booking._id}`}
+              className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+            >
+              View Ticket
+            </Link>
+          )}
+          <Link
+            to="/my-bookings"
+            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            My Bookings
+          </Link>
           <Link
             to="/movies"
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            className="rounded-md border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800"
           >
             Browse Movies
           </Link>

@@ -30,6 +30,7 @@ export default function SeatSelection() {
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [heldSeats, setHeldSeats] = useState([]);
   const [expiresAt, setExpiresAt] = useState(null);
+  const [pendingBooking, setPendingBooking] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
 
   const [loading, setLoading] = useState(true);
@@ -45,6 +46,7 @@ export default function SeatSelection() {
         setShow(data.show);
         setLayout(data.layout);
         setUnavailableSeats(data.unavailableSeats);
+        setPendingBooking(data.pendingBooking || null);
 
         if (data.myHold) {
           setExpiresAt(data.myHold.expiresAt);
@@ -154,6 +156,12 @@ export default function SeatSelection() {
     } catch (err) {
       setError(err.response?.data?.message || 'Could not hold seats');
       if (err.response?.status === 409) {
+        if (err.response?.data?.pendingBookingId) {
+          setPendingBooking({
+            _id: err.response.data.pendingBookingId,
+            checkoutUrl: err.response.data.checkoutUrl,
+          });
+        }
         if (expiresAt && heldSeats.length > 0) {
           setSelectedSeats(heldSeats);
         } else {
@@ -259,6 +267,27 @@ export default function SeatSelection() {
       {message && (
         <div className="mt-4 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
           {message}
+        </div>
+      )}
+
+      {pendingBooking && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+          <span>You already have a pending booking for this show.</span>
+          {pendingBooking.checkoutUrl ? (
+            <a
+              href={pendingBooking.checkoutUrl}
+              className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+            >
+              Resume pending booking
+            </a>
+          ) : (
+            <Link
+              to={`/checkout/${pendingBooking._id}`}
+              className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+            >
+              Resume pending booking
+            </Link>
+          )}
         </div>
       )}
 

@@ -28,10 +28,31 @@ const bookingSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'processing', 'confirmed', 'failed', 'refund_required'],
+      enum: [
+        'pending',
+        'processing',
+        'confirmed',
+        'cancelling',
+        'cancelled',
+        'failed',
+        'expired',
+        'refund_required',
+      ],
       default: 'pending',
     },
     paymentRef: {
+      type: String,
+      default: '',
+    },
+    checkoutUrl: {
+      type: String,
+      default: '',
+    },
+    paymentExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    ticketCode: {
       type: String,
       default: '',
     },

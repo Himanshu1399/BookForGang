@@ -1,6 +1,7 @@
 import Booking from '../models/Booking.js';
 import SeatClaim from '../models/SeatClaim.js';
 import Show from '../models/Show.js';
+import { cancelBooking, syncPendingBooking } from '../services/bookingService.js';
 
 function createError(statusCode, message) {
   const err = new Error(message);
@@ -87,6 +88,66 @@ export async function getBookingById(req, res, next) {
       expiresAt: activeHold?.expiresAt || null,
       paymentMode: process.env.PAYMENT_MODE || 'mock',
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getMyBookings(req, res, next) {
+  try {
+    const pendingBookings = await Booking.find({
+      user: req.user._id,
+      status: 'pending',
+    });
+
+    if (pendingBookings.length > 0) {
+      await Promise.all(pendingBookings.map((b) => syncPendingBooking(b)));
+    }
+
+    const bookings = await Booking.find({ user: req.user._id })
+      .populate({
+        path: 'show',
+        populate: [
+          { path: 'movie', select: 'title duration' },
+          { path: 'venue', select: 'name city' },
+        ],
+      })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const now = new Date();
+    const stillPendingHoldIds = bookings
+      .filter((b) => b.status === 'pending' && !b.paymentExpiresAt)
+      .map((b) => b.holdId);
+
+    const activeHolds =
+      stillPendingHoldIds.length > 0
+        ? await SeatClaim.find({
+            holdId: { $in: stillPendingHoldIds },
+            status: 'held',
+            expiresAt: { $gt: now },
+          }).select('holdId expiresAt')
+        : [];
+
+    const holdExpiryMap = new Map(
+      activeHolds.map((h) => [h.holdId, h.expiresAt])
+    );
+
+    const enriched = bookings.map((b) => ({
+      ...b,
+      expiresAt: b.paymentExpiresAt || holdExpiryMap.get(b.holdId) || null,
+    }));
+
+    res.status(200).json({ bookings: enriched });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function cancelUserBooking(req, res, next) {
+  try {
+    const booking = await cancelBooking(req.params.id, req.user._id);
+    res.status(200).json({ booking });
   } catch (error) {
     next(error);
   }

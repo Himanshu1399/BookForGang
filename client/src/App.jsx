@@ -10,6 +10,8 @@ import MovieDetails from './pages/MovieDetails.jsx';
 import SeatSelection from './pages/SeatSelection.jsx';
 import Checkout from './pages/Checkout.jsx';
 import BookingResult from './pages/BookingResult.jsx';
+import MyBookings from './pages/MyBookings.jsx';
+import Ticket from './pages/Ticket.jsx';
 import Admin from './pages/Admin.jsx';
 
 export default function App() {
@@ -35,6 +37,22 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <BookingResult />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-bookings"
+            element={
+              <ProtectedRoute>
+                <MyBookings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/tickets/:bookingId"
+            element={
+              <ProtectedRoute>
+                <Ticket />
               </ProtectedRoute>
             }
           />

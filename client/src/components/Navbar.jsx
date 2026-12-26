@@ -31,6 +31,9 @@ export default function Navbar() {
                     Admin
                   </Link>
                 )}
+                <Link to="/my-bookings" className="text-slate-300 hover:text-white">
+                  My Bookings
+                </Link>
                 <Link to="/profile" className="text-slate-300 hover:text-white">
                   {user.name}
                 </Link>
