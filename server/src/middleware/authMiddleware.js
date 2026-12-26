@@ -7,27 +7,32 @@ function unauthorizedError(message) {
   return err;
 }
 
+async function getUserFromToken(req) {
+  const token = req.cookies?.token;
+  if (!token) return null;
+
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET is not configured');
+  }
+
+  const decoded = jwt.verify(token, secret);
+  return User.findById(decoded.id);
+}
+
 export async function protect(req, res, next) {
   try {
-    const token = req.cookies?.token;
-
-    if (!token) {
+    if (!req.cookies?.token) {
       return next(unauthorizedError('Not authorized, no token'));
     }
 
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      return next(new Error('JWT_SECRET is not configured'));
-    }
-
-    let decoded;
+    let user;
     try {
-      decoded = jwt.verify(token, secret);
+      user = await getUserFromToken(req);
     } catch {
       return next(unauthorizedError('Not authorized, invalid token'));
     }
 
-    const user = await User.findById(decoded.id);
     if (!user) {
       return next(unauthorizedError('Not authorized, user not found'));
     }
@@ -37,6 +42,15 @@ export async function protect(req, res, next) {
   } catch (error) {
     next(error);
   }
+}
+
+export async function optionalProtect(req, res, next) {
+  try {
+    req.user = await getUserFromToken(req);
+  } catch {
+    req.user = null;
+  }
+  next();
 }
 
 export function allowRoles(...roles) {

@@ -12,15 +12,25 @@ export default function Navbar() {
 
   return (
     <nav className="border-b border-slate-800 bg-slate-900">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <Link to="/" className="text-lg font-bold text-white">
-          BookForGang
-        </Link>
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center gap-6">
+          <Link to="/" className="text-lg font-bold text-white">
+            BookForGang
+          </Link>
+          <Link to="/movies" className="text-sm text-slate-300 hover:text-white">
+            Movies
+          </Link>
+        </div>
 
         {!loading && (
           <div className="flex items-center gap-4 text-sm">
             {user ? (
               <>
+                {user.role === 'admin' && (
+                  <Link to="/admin" className="text-indigo-400 hover:text-indigo-300">
+                    Admin
+                  </Link>
+                )}
                 <Link to="/profile" className="text-slate-300 hover:text-white">
                   {user.name}
                 </Link>

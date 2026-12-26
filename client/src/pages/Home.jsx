@@ -14,11 +14,17 @@ export default function Home() {
       </p>
 
       {!loading && (
-        <div className="mt-8 flex justify-center gap-4">
+        <div className="mt-8 flex flex-wrap justify-center gap-4">
+          <Link
+            to="/movies"
+            className="rounded-md bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            Browse Movies
+          </Link>
           {user ? (
             <Link
               to="/profile"
-              className="rounded-md bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-500"
+              className="rounded-md border border-slate-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
             >
               Go to Profile
             </Link>
@@ -32,7 +38,7 @@ export default function Home() {
               </Link>
               <Link
                 to="/register"
-                className="rounded-md bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-500"
+                className="rounded-md border border-slate-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
               >
                 Create Account
               </Link>

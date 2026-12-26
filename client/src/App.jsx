@@ -5,6 +5,12 @@ import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Profile from './pages/Profile.jsx';
+import Movies from './pages/Movies.jsx';
+import MovieDetails from './pages/MovieDetails.jsx';
+import SeatSelection from './pages/SeatSelection.jsx';
+import Checkout from './pages/Checkout.jsx';
+import BookingResult from './pages/BookingResult.jsx';
+import Admin from './pages/Admin.jsx';
 
 export default function App() {
   return (
@@ -13,6 +19,25 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/movies" element={<Movies />} />
+          <Route path="/movies/:id" element={<MovieDetails />} />
+          <Route path="/shows/:showId" element={<SeatSelection />} />
+          <Route
+            path="/checkout/:bookingId"
+            element={
+              <ProtectedRoute>
+                <Checkout />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings/:bookingId"
+            element={
+              <ProtectedRoute>
+                <BookingResult />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route
@@ -20,6 +45,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute roles={['admin']}>
+                <Admin />
               </ProtectedRoute>
             }
           />

@@ -11,7 +11,7 @@ function createError(statusCode, message) {
 
 export async function getMovies(req, res, next) {
   try {
-    const { search, genre, language, page = 1, limit = 10 } = req.query;
+    const { search, genre, language, page = 1, limit = 7 } = req.query;
     const filter = {};
 
     if (search?.trim()) {
