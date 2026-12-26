@@ -31,7 +31,12 @@ export default function BookingResult() {
 
       try {
         const { data } = await api.get(`/bookings/${bookingId}`);
-        setBooking(data.booking);
+        if (data.booking.status === 'pending' && data.paymentMode === 'turrantpe') {
+          const statusRes = await api.get(`/payments/turrantpe/${bookingId}/status`);
+          setBooking(statusRes.data.booking);
+        } else {
+          setBooking(data.booking);
+        }
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to load booking');
       } finally {

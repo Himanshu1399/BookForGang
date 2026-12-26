@@ -22,6 +22,7 @@ export default function Checkout() {
 
   const [booking, setBooking] = useState(null);
   const [expiresAt, setExpiresAt] = useState(null);
+  const [paymentMode, setPaymentMode] = useState('mock');
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -40,6 +41,7 @@ export default function Checkout() {
         }
         setBooking(data.booking);
         setExpiresAt(data.expiresAt);
+        setPaymentMode(data.paymentMode || 'mock');
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to load booking');
       } finally {
@@ -77,7 +79,7 @@ export default function Checkout() {
     return () => clearInterval(timerId);
   }, [expiresAt]);
 
-  async function handlePayment(result) {
+  async function handleMockPayment(result) {
     setError('');
     setSubmitting(true);
 
@@ -87,6 +89,19 @@ export default function Checkout() {
     } catch (err) {
       setError(err.response?.data?.message || 'Payment failed');
     } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleTurrantPePayment() {
+    setError('');
+    setSubmitting(true);
+
+    try {
+      const { data } = await api.post(`/payments/turrantpe/${bookingId}`);
+      window.location.href = data.checkoutUrl;
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not start TurrantPe payment');
       setSubmitting(false);
     }
   }
@@ -172,24 +187,35 @@ export default function Checkout() {
           )}
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-3">
+        {paymentMode === 'turrantpe' ? (
           <button
             type="button"
             disabled={submitting || isExpired}
-            onClick={() => handlePayment('success')}
-            className="rounded-md bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={handleTurrantPePayment}
+            className="mt-6 w-full rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {submitting ? 'Processing...' : 'Pay (success)'}
+            {submitting ? 'Redirecting to TurrantPe...' : 'Pay with TurrantPe'}
           </button>
-          <button
-            type="button"
-            disabled={submitting || isExpired}
-            onClick={() => handlePayment('failure')}
-            className="rounded-md bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {submitting ? 'Processing...' : 'Pay (fail)'}
-          </button>
-        </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={submitting || isExpired}
+              onClick={() => handleMockPayment('success')}
+              className="rounded-md bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? 'Processing...' : 'Pay (success)'}
+            </button>
+            <button
+              type="button"
+              disabled={submitting || isExpired}
+              onClick={() => handleMockPayment('failure')}
+              className="rounded-md bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? 'Processing...' : 'Pay (fail)'}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

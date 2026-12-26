@@ -85,6 +85,7 @@ export async function getBookingById(req, res, next) {
     res.status(200).json({
       booking,
       expiresAt: activeHold?.expiresAt || null,
+      paymentMode: process.env.PAYMENT_MODE || 'mock',
     });
   } catch (error) {
     next(error);

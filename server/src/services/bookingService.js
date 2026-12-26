@@ -1,5 +1,6 @@
 import Booking from '../models/Booking.js';
 import SeatClaim from '../models/SeatClaim.js';
+import { refundTurrantPePayment } from './turrantpeService.js';
 
 export async function confirmBooking(bookingId, result, paymentRef = '') {
   // Atomically claim the pending booking so concurrent payment calls cannot run twice.
@@ -32,6 +33,15 @@ export async function confirmBooking(bookingId, result, paymentRef = '') {
       booking.status = 'refund_required';
       booking.paymentRef = paymentRef;
       await booking.save();
+
+      if (process.env.PAYMENT_MODE === 'turrantpe') {
+        try {
+          await refundTurrantPePayment(String(booking._id));
+        } catch (err) {
+          console.error('TurrantPe refund error:', err.message);
+        }
+      }
+
       return booking;
     }
 
