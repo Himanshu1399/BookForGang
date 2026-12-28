@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function Register() {
@@ -11,6 +11,8 @@ export default function Register() {
 
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || '/profile';
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -19,7 +21,7 @@ export default function Register() {
 
     try {
       await register({ name, email, password });
-      navigate('/profile');
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed');
     } finally {
@@ -94,7 +96,11 @@ export default function Register() {
 
         <p className="mt-4 text-center text-sm text-slate-400">
           Already have an account?{' '}
-          <Link to="/login" className="text-indigo-400 hover:underline">
+          <Link
+            to="/login"
+            state={location.state}
+            className="text-indigo-400 hover:underline"
+          >
             Login
           </Link>
         </p>

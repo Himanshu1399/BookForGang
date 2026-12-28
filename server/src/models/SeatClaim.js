@@ -30,6 +30,20 @@ const seatClaimSchema = new mongoose.Schema(
     expiresAt: {
       type: Date,
     },
+    gang: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Gang',
+      default: null,
+    },
+    payerName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    reservationExpiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

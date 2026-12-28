@@ -80,7 +80,11 @@ export default function Login() {
 
         <p className="mt-4 text-center text-sm text-slate-400">
           Don&apos;t have an account?{' '}
-          <Link to="/register" className="text-indigo-400 hover:underline">
+          <Link
+            to="/register"
+            state={location.state}
+            className="text-indigo-400 hover:underline"
+          >
             Register
           </Link>
         </p>

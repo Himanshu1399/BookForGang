@@ -12,6 +12,8 @@ import Checkout from './pages/Checkout.jsx';
 import BookingResult from './pages/BookingResult.jsx';
 import MyBookings from './pages/MyBookings.jsx';
 import Ticket from './pages/Ticket.jsx';
+import Gang from './pages/Gang.jsx';
+import GangTicket from './pages/GangTicket.jsx';
 import Admin from './pages/Admin.jsx';
 
 export default function App() {
@@ -56,6 +58,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/gang/:inviteCode" element={<Gang />} />
+          <Route path="/gang/:inviteCode/ticket" element={<GangTicket />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route

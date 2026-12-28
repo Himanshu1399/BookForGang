@@ -209,6 +209,34 @@ export default function SeatSelection() {
     }
   }
 
+  async function handleBookWithGang() {
+    if (!user) {
+      navigate('/login', { state: { from: `/shows/${showId}` } });
+      return;
+    }
+
+    if (selectedSeats.length < 2 || selectedSeats.length > 6) return;
+
+    setError('');
+    setMessage('');
+    setSubmitting(true);
+
+    try {
+      const { data } = await api.post('/gangs', {
+        showId,
+        seats: selectedSeats,
+      });
+      navigate(`/gang/${data.gang.inviteCode}`);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not create gang');
+      if (err.response?.status === 409) {
+        await fetchSeats(false);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="py-16 text-center text-slate-400">
@@ -413,6 +441,16 @@ export default function SeatSelection() {
             >
               {submitting ? 'Processing...' : expiresAt ? 'Update hold' : 'Hold seats'}
             </button>
+            {!expiresAt && selectedSeats.length >= 2 && selectedSeats.length <= 6 && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleBookWithGang}
+                className="rounded-md border border-indigo-500 px-4 py-2 text-sm font-medium text-indigo-300 hover:bg-indigo-500/10 disabled:opacity-50"
+              >
+                Book with gang
+              </button>
+            )}
           </div>
         </div>
       </div>

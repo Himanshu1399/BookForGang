@@ -112,6 +112,7 @@ export async function getMyBookings(req, res, next) {
           { path: 'venue', select: 'name city' },
         ],
       })
+      .populate('gang', 'inviteCode')
       .sort({ createdAt: -1 })
       .lean();
 
@@ -136,6 +137,7 @@ export async function getMyBookings(req, res, next) {
     const enriched = bookings.map((b) => ({
       ...b,
       expiresAt: b.paymentExpiresAt || holdExpiryMap.get(b.holdId) || null,
+      gangInviteCode: b.gang?.inviteCode || null,
     }));
 
     res.status(200).json({ bookings: enriched });

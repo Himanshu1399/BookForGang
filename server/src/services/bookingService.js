@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import Booking from '../models/Booking.js';
 import SeatClaim from '../models/SeatClaim.js';
+import Gang from '../models/Gang.js';
 import {
   getTurrantPePaymentStatus,
   refundTurrantPePayment,
@@ -12,6 +13,42 @@ function createError(statusCode, message) {
   const err = new Error(message);
   err.statusCode = statusCode;
   return err;
+}
+
+async function triggerRefundIfTurrantPe(bookingId) {
+  if (process.env.PAYMENT_MODE !== 'turrantpe') return;
+
+  try {
+    await refundTurrantPePayment(String(bookingId));
+  } catch (err) {
+    console.error('TurrantPe refund error:', err.message);
+  }
+}
+
+async function releaseOrReopenHeldSeats(holdId) {
+  const claim = await SeatClaim.findOne({ holdId, status: 'held' }).select('gang');
+  if (!claim) return;
+
+  if (claim.gang) {
+    const gang = await Gang.findById(claim.gang).select('status expiresAt');
+    // Reopen shares for the gang if it is still active and before its deadline.
+    if (gang && gang.status === 'active' && gang.expiresAt > new Date()) {
+      await SeatClaim.updateMany(
+        { holdId, status: 'held', gang: gang._id },
+        {
+          $set: {
+            holdId: `gang_${gang._id}`,
+            payerName: '',
+            reservationExpiresAt: null,
+            expiresAt: gang.expiresAt,
+          },
+        }
+      );
+      return;
+    }
+  }
+
+  await SeatClaim.deleteMany({ holdId, status: 'held' });
 }
 
 export async function confirmBooking(bookingId, result, paymentRef = '') {
@@ -27,6 +64,19 @@ export async function confirmBooking(bookingId, result, paymentRef = '') {
   }
 
   if (result === 'success') {
+    // If the gang was cancelled while payment was in flight, refund immediately.
+    if (booking.gang) {
+      const gang = await Gang.findById(booking.gang).select('status');
+      if (gang && (gang.status === 'cancelling' || gang.status === 'cancelled')) {
+        await SeatClaim.deleteMany({ holdId: booking.holdId, status: 'held' });
+        booking.status = 'refund_required';
+        booking.paymentRef = paymentRef;
+        await booking.save();
+        await triggerRefundIfTurrantPe(booking._id);
+        return booking;
+      }
+    }
+
     const now = new Date();
     const updateResult = await SeatClaim.updateMany(
       {
@@ -36,7 +86,7 @@ export async function confirmBooking(bookingId, result, paymentRef = '') {
       },
       {
         $set: { status: 'booked' },
-        $unset: { expiresAt: '' },
+        $unset: { expiresAt: '', reservationExpiresAt: '' },
       }
     );
 
@@ -45,15 +95,7 @@ export async function confirmBooking(bookingId, result, paymentRef = '') {
       booking.status = 'refund_required';
       booking.paymentRef = paymentRef;
       await booking.save();
-
-      if (process.env.PAYMENT_MODE === 'turrantpe') {
-        try {
-          await refundTurrantPePayment(String(booking._id));
-        } catch (err) {
-          console.error('TurrantPe refund error:', err.message);
-        }
-      }
-
+      await triggerRefundIfTurrantPe(booking._id);
       return booking;
     }
 
@@ -69,7 +111,7 @@ export async function confirmBooking(bookingId, result, paymentRef = '') {
   booking.status = 'failed';
   booking.paymentRef = paymentRef;
   await booking.save();
-  await SeatClaim.deleteMany({ holdId: booking.holdId, status: 'held' });
+  await releaseOrReopenHeldSeats(booking.holdId);
 
   return booking;
 }
@@ -115,7 +157,6 @@ export async function cancelBooking(bookingId, userId) {
         err.statusCode === 409 && /already.*refunded/i.test(err.message);
 
       if (!alreadyRefunded) {
-        // Restore confirmed status so seats remain held and the user can retry.
         await Booking.findByIdAndUpdate(booking._id, { status: 'confirmed' });
         throw err;
       }
@@ -157,13 +198,12 @@ export async function syncPendingBooking(booking) {
         { status: 'expired' },
         { new: true }
       );
-      await SeatClaim.deleteMany({ holdId: booking.holdId, status: 'held' });
+      await releaseOrReopenHeldSeats(booking.holdId);
       return expired || (await Booking.findById(booking._id));
     }
 
     return booking;
   } catch {
-    // If TurrantPe cannot be reached, leave the booking unchanged.
     return booking;
   }
 }

@@ -5,7 +5,17 @@ const bookingSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: [true, 'User is required'],
+      default: null,
+    },
+    payerName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    gang: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Gang',
+      default: null,
     },
     show: {
       type: mongoose.Schema.Types.ObjectId,

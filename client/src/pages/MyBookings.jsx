@@ -139,7 +139,7 @@ export default function MyBookings() {
                 className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-800 bg-slate-900 p-5"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-semibold text-white">
                       {b.show?.movie?.title || 'Movie'}
                     </h2>
@@ -148,6 +148,11 @@ export default function MyBookings() {
                     >
                       {b.status.replace('_', ' ')}
                     </span>
+                    {b.gangInviteCode && (
+                      <span className="rounded-full border border-indigo-500/40 bg-indigo-500/10 px-2.5 py-0.5 text-xs font-semibold uppercase text-indigo-300">
+                        Gang
+                      </span>
+                    )}
                   </div>
                   <p className="text-sm text-slate-400">
                     {b.show?.venue?.name} ({b.show?.venue?.city}) &bull;{' '}
@@ -167,6 +172,14 @@ export default function MyBookings() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  {b.gangInviteCode && (
+                    <Link
+                      to={`/gang/${b.gangInviteCode}`}
+                      className="rounded-md border border-indigo-500/40 px-3.5 py-2 text-xs font-medium text-indigo-300 hover:bg-indigo-500/10"
+                    >
+                      View Gang
+                    </Link>
+                  )}
                   {b.status === 'pending' && (secondsLeft > 0 || !b.expiresAt) && (
                     b.checkoutUrl ? (
                       <a

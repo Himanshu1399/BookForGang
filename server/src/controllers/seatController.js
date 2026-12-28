@@ -31,9 +31,9 @@ function createError(statusCode, message) {
   return err;
 }
 
-function validateSeats(rawSeats, rows, seatsPerRow) {
-  if (!Array.isArray(rawSeats) || rawSeats.length < 1 || rawSeats.length > 6) {
-    return { error: 'Please select between 1 and 6 seats' };
+export function validateSeats(rawSeats, rows, seatsPerRow, minSeats = 1, maxSeats = 6) {
+  if (!Array.isArray(rawSeats) || rawSeats.length < minSeats || rawSeats.length > maxSeats) {
+    return { error: `Please select between ${minSeats} and ${maxSeats} seats` };
   }
 
   const normalized = rawSeats.map((s) => String(s).trim().toUpperCase());
@@ -76,12 +76,12 @@ export async function getShowSeats(req, res, next) {
         { status: 'booked' },
         { status: 'held', expiresAt: { $gt: now } },
       ],
-    }).select('seat user holdId status expiresAt');
+    }).select('seat user holdId status expiresAt gang');
 
     const currentUserId = req.user ? String(req.user._id) : null;
     const myHoldClaims = currentUserId
       ? activeClaims.filter(
-          (c) => c.status === 'held' && String(c.user) === currentUserId
+          (c) => !c.gang && c.status === 'held' && String(c.user) === currentUserId
         )
       : [];
 
@@ -89,6 +89,7 @@ export async function getShowSeats(req, res, next) {
       .filter(
         (c) =>
           !currentUserId ||
+          Boolean(c.gang) ||
           c.status !== 'held' ||
           String(c.user) !== currentUserId
       )
@@ -155,13 +156,19 @@ export async function holdSeats(req, res, next) {
       });
     }
 
-    // Clean up expired holds first; never touch booked seats or active holds.
-    await SeatClaim.deleteMany({ show: show._id, status: 'held', expiresAt: { $lte: now } });
+    // Clean up expired non-gang holds first; never touch booked seats or gang seats.
+    await SeatClaim.deleteMany({
+      show: show._id,
+      gang: null,
+      status: 'held',
+      expiresAt: { $lte: now },
+    });
 
     // Preserve existing active holds so a failed update (409) never drops already-held seats.
     const existingClaims = await SeatClaim.find({
       show: show._id,
       user: req.user._id,
+      gang: null,
       status: 'held',
       expiresAt: { $gt: now },
     }).select('seat holdId expiresAt');
@@ -224,6 +231,7 @@ export async function holdSeats(req, res, next) {
       await SeatClaim.deleteMany({
         show: show._id,
         user: req.user._id,
+        gang: null,
         status: 'held',
         seat: { $in: seatsToRemove },
       });
@@ -244,6 +252,7 @@ export async function releaseHold(req, res, next) {
     await SeatClaim.deleteMany({
       show: req.params.id,
       user: req.user._id,
+      gang: null,
       status: 'held',
     });
 
