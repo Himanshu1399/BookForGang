@@ -17,6 +17,7 @@ function formatUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    organizerRequest: user.organizerRequest || 'none',
   };
 }
 
@@ -124,6 +125,66 @@ export async function getMe(req, res, next) {
     res.status(200).json({
       user: formatUser(req.user),
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function requestOrganizer(req, res, next) {
+  try {
+    if (req.user.role !== 'user') {
+      return next(createError(400, 'Only regular users can request organizer access'));
+    }
+
+    if (req.user.organizerRequest === 'pending') {
+      return next(createError(409, 'Organizer request is already pending'));
+    }
+
+    req.user.organizerRequest = 'pending';
+    await req.user.save();
+
+    res.status(200).json({ user: formatUser(req.user) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getOrganizerRequests(req, res, next) {
+  try {
+    const requests = await User.find({ organizerRequest: 'pending' })
+      .select('name email role organizerRequest createdAt')
+      .sort({ createdAt: 1 });
+
+    res.status(200).json({ requests });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function reviewOrganizerRequest(req, res, next) {
+  try {
+    const { action } = req.body || {};
+    if (action !== 'approve' && action !== 'reject') {
+      return next(createError(400, 'Action must be approve or reject'));
+    }
+
+    const user = await User.findById(req.params.userId);
+    if (!user) {
+      return next(createError(404, 'User not found'));
+    }
+
+    if (action === 'approve') {
+      user.role = 'organizer';
+      user.organizerRequest = 'approved';
+    } else {
+      if (user.role === 'organizer') {
+        user.role = 'user';
+      }
+      user.organizerRequest = 'rejected';
+    }
+
+    await user.save();
+    res.status(200).json({ user: formatUser(user) });
   } catch (error) {
     next(error);
   }

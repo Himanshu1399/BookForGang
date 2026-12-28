@@ -26,6 +26,11 @@ export default function Navbar() {
           <div className="flex items-center gap-4 text-sm">
             {user ? (
               <>
+                {(user.role === 'organizer' || user.role === 'admin') && (
+                  <Link to="/organizer" className="text-emerald-400 hover:text-emerald-300">
+                    Organizer
+                  </Link>
+                )}
                 {user.role === 'admin' && (
                   <Link to="/admin" className="text-indigo-400 hover:text-indigo-300">
                     Admin

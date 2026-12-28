@@ -26,6 +26,11 @@ const userSchema = new mongoose.Schema(
       enum: ['user', 'organizer', 'admin'],
       default: 'user',
     },
+    organizerRequest: {
+      type: String,
+      enum: ['none', 'pending', 'approved', 'rejected'],
+      default: 'none',
+    },
   },
   { timestamps: true }
 );

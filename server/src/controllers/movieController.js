@@ -9,19 +9,37 @@ function createError(statusCode, message) {
   return err;
 }
 
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isValidHttpUrl(url) {
+  return /^https?:\/\/.+$/i.test(url);
+}
+
 export async function getMovies(req, res, next) {
   try {
     const { search, genre, language, page = 1, limit = 7 } = req.query;
     const filter = {};
 
+    if (search !== undefined && typeof search !== 'string') {
+      return next(createError(400, 'search must be a string'));
+    }
+    if (genre !== undefined && typeof genre !== 'string') {
+      return next(createError(400, 'genre must be a string'));
+    }
+    if (language !== undefined && typeof language !== 'string') {
+      return next(createError(400, 'language must be a string'));
+    }
+
     if (search?.trim()) {
-      filter.title = { $regex: search.trim(), $options: 'i' };
+      filter.title = { $regex: escapeRegex(search.trim()), $options: 'i' };
     }
     if (genre?.trim()) {
-      filter.genre = { $regex: `^${genre.trim()}$`, $options: 'i' };
+      filter.genre = { $regex: `^${escapeRegex(genre.trim())}$`, $options: 'i' };
     }
     if (language?.trim()) {
-      filter.language = { $regex: `^${language.trim()}$`, $options: 'i' };
+      filter.language = { $regex: `^${escapeRegex(language.trim())}$`, $options: 'i' };
     }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -83,9 +101,13 @@ export async function getMovieShows(req, res, next) {
       };
     }
 
+    if (req.query.city !== undefined && typeof req.query.city !== 'string') {
+      return next(createError(400, 'city must be a string'));
+    }
+
     if (req.query.city?.trim()) {
       const venues = await Venue.find({
-        city: { $regex: `^${req.query.city.trim()}$`, $options: 'i' },
+        city: { $regex: `^${escapeRegex(req.query.city.trim())}$`, $options: 'i' },
       }).select('_id');
       query.venue = { $in: venues.map((v) => v._id) };
     }
@@ -108,13 +130,23 @@ export async function createMovie(req, res, next) {
       return next(createError(400, 'Title, description, genre, language, and duration are required'));
     }
 
+    const numericDuration = Number(duration);
+    if (!Number.isFinite(numericDuration) || numericDuration < 1) {
+      return next(createError(400, 'Duration must be a positive number'));
+    }
+
+    const cleanPosterUrl = posterUrl?.trim() || '';
+    if (cleanPosterUrl && !isValidHttpUrl(cleanPosterUrl)) {
+      return next(createError(400, 'posterUrl must be an http or https URL'));
+    }
+
     const movie = await Movie.create({
       title: title.trim(),
       description: description.trim(),
       genre: genre.trim(),
       language: language.trim(),
-      duration: Number(duration),
-      posterUrl: posterUrl?.trim() || '',
+      duration: numericDuration,
+      posterUrl: cleanPosterUrl,
     });
 
     res.status(201).json({ movie });
@@ -132,8 +164,20 @@ export async function updateMovie(req, res, next) {
     if (description !== undefined) updates.description = description.trim();
     if (genre !== undefined) updates.genre = genre.trim();
     if (language !== undefined) updates.language = language.trim();
-    if (duration !== undefined) updates.duration = Number(duration);
-    if (posterUrl !== undefined) updates.posterUrl = posterUrl.trim();
+    if (duration !== undefined) {
+      const numericDuration = Number(duration);
+      if (!Number.isFinite(numericDuration) || numericDuration < 1) {
+        return next(createError(400, 'Duration must be a positive number'));
+      }
+      updates.duration = numericDuration;
+    }
+    if (posterUrl !== undefined) {
+      const cleanPosterUrl = posterUrl.trim();
+      if (cleanPosterUrl && !isValidHttpUrl(cleanPosterUrl)) {
+        return next(createError(400, 'posterUrl must be an http or https URL'));
+      }
+      updates.posterUrl = cleanPosterUrl;
+    }
 
     const movie = await Movie.findByIdAndUpdate(req.params.id, updates, {
       new: true,

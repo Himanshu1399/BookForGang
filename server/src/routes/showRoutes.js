@@ -9,7 +9,7 @@ router.get('/:id/seats', optionalProtect, getShowSeats);
 router.post('/:id/hold', protect, holdSeats);
 router.delete('/:id/hold', protect, releaseHold);
 
-router.use(protect, allowRoles('admin'));
+router.use(protect, allowRoles('organizer', 'admin'));
 
 router.post('/', createShow);
 router.put('/:id', updateShow);

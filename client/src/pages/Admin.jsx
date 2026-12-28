@@ -4,6 +4,7 @@ import api from '../api/axios.js';
 export default function Admin() {
   const [movies, setMovies] = useState([]);
   const [venues, setVenues] = useState([]);
+  const [organizerRequests, setOrganizerRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -37,12 +38,14 @@ export default function Admin() {
   async function loadData() {
     setLoading(true);
     try {
-      const [moviesRes, venuesRes] = await Promise.all([
+      const [moviesRes, venuesRes, reqRes] = await Promise.all([
         api.get('/movies', { params: { limit: 50 } }),
         api.get('/venues'),
+        api.get('/auth/organizer-requests'),
       ]);
       setMovies(moviesRes.data.movies);
       setVenues(venuesRes.data.venues);
+      setOrganizerRequests(reqRes.data.requests);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load admin data');
     } finally {
@@ -164,6 +167,19 @@ export default function Admin() {
       await loadData();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to delete movie');
+    }
+  }
+
+  async function handleReviewRequest(userId, action) {
+    setError('');
+    setMessage('');
+
+    try {
+      await api.post(`/auth/organizer-requests/${userId}`, { action });
+      setMessage(`Organizer request ${action}d`);
+      await loadData();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update request');
     }
   }
 
@@ -373,6 +389,43 @@ export default function Admin() {
             Add Show
           </button>
         </form>
+      </div>
+
+      <div className="rounded-lg border border-slate-800 bg-slate-900 p-5">
+        <h2 className="text-lg font-semibold text-white">
+          Organizer Access Requests
+        </h2>
+        {organizerRequests.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-400">No pending requests.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-slate-800">
+            {organizerRequests.map((u) => (
+              <li
+                key={u._id}
+                className="flex flex-wrap items-center justify-between gap-4 py-3 text-sm"
+              >
+                <div>
+                  <p className="font-medium text-white">{u.name}</p>
+                  <p className="text-xs text-slate-400">{u.email}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleReviewRequest(u._id, 'approve')}
+                    className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-500"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => handleReviewRequest(u._id, 'reject')}
+                    className="rounded-md bg-red-600/20 px-3 py-1 text-xs font-medium text-red-300 hover:bg-red-600/30"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="rounded-lg border border-slate-800 bg-slate-900 p-5">

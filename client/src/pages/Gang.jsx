@@ -147,6 +147,7 @@ export default function Gang() {
       const reservation = {
         bookingId: data.booking._id,
         checkoutUrl: data.checkoutUrl || null,
+        releaseSecret: data.releaseSecret || '',
         expiresAt: data.booking.paymentExpiresAt,
         payerName: data.booking.payerName,
         shares: data.booking.seats.length,
@@ -204,7 +205,8 @@ export default function Gang() {
 
     try {
       await api.post(
-        `/gangs/${inviteCode}/release/${pendingReservation.bookingId}`
+        `/gangs/${inviteCode}/release/${pendingReservation.bookingId}`,
+        { releaseSecret: pendingReservation.releaseSecret }
       );
       localStorage.removeItem(storageKey);
       setPendingReservation(null);

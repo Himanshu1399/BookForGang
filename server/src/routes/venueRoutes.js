@@ -9,7 +9,7 @@ import { protect, allowRoles } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
-router.use(protect, allowRoles('admin'));
+router.use(protect, allowRoles('organizer', 'admin'));
 
 router.get('/', getVenues);
 router.post('/', createVenue);

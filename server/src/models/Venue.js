@@ -22,6 +22,11 @@ const venueSchema = new mongoose.Schema(
       required: [true, 'Seats per row is required'],
       min: [1, 'Venue must have at least 1 seat per row'],
     },
+    owner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Owner is required'],
+    },
   },
   { timestamps: true }
 );

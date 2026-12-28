@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 import SeatClaim from '../models/SeatClaim.js';
 import { confirmBooking, syncPendingBooking } from '../services/bookingService.js';
@@ -15,7 +16,10 @@ function createError(statusCode, message) {
 
 export async function processMockPayment(req, res, next) {
   try {
-    if (process.env.PAYMENT_MODE !== 'mock') {
+    if (
+      process.env.PAYMENT_MODE !== 'mock' ||
+      process.env.NODE_ENV === 'production'
+    ) {
       return next(createError(403, 'Mock payments are disabled'));
     }
 
@@ -149,6 +153,10 @@ export async function handleTurrantPeWebhook(req, res, next) {
     const { type, data = {} } = req.body || {};
     if (type !== 'payment.succeeded' && type !== 'payment.refunded') {
       return res.status(200).json({ received: true });
+    }
+
+    if (!data.orderId || !mongoose.Types.ObjectId.isValid(data.orderId)) {
+      return next(createError(400, 'Invalid webhook orderId'));
     }
 
     const booking = await Booking.findById(data.orderId);

@@ -66,6 +66,11 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    releaseSecret: {
+      type: String,
+      default: '',
+      select: false,
+    },
   },
   { timestamps: true }
 );

@@ -14,9 +14,9 @@ async function seed() {
     await Promise.all([Show.deleteMany(), Movie.deleteMany(), Venue.deleteMany()]);
 
     const adminEmail = 'admin@bookforgang.com';
-    const existingAdmin = await User.findOne({ email: adminEmail });
-    if (!existingAdmin) {
-      await User.create({
+    let admin = await User.findOne({ email: adminEmail });
+    if (!admin) {
+      admin = await User.create({
         name: 'Admin User',
         email: adminEmail,
         password: 'password123',
@@ -57,12 +57,14 @@ async function seed() {
         city: 'Mumbai',
         rows: 10,
         seatsPerRow: 12,
+        owner: admin._id,
       },
       {
         name: 'INOX Garuda',
         city: 'Bengaluru',
         rows: 8,
         seatsPerRow: 10,
+        owner: admin._id,
       },
     ]);
 

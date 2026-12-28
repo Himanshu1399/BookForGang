@@ -15,6 +15,7 @@ import Ticket from './pages/Ticket.jsx';
 import Gang from './pages/Gang.jsx';
 import GangTicket from './pages/GangTicket.jsx';
 import Admin from './pages/Admin.jsx';
+import Organizer from './pages/Organizer.jsx';
 
 export default function App() {
   return (
@@ -75,6 +76,14 @@ export default function App() {
             element={
               <ProtectedRoute roles={['admin']}>
                 <Admin />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/organizer"
+            element={
+              <ProtectedRoute roles={['organizer', 'admin']}>
+                <Organizer />
               </ProtectedRoute>
             }
           />

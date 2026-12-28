@@ -236,6 +236,9 @@ export async function payGangShares(req, res, next) {
     if (!payerName || typeof payerName !== 'string' || !payerName.trim()) {
       return next(createError(400, 'Payer name is required'));
     }
+    if (payerName.trim().length > 80) {
+      return next(createError(400, 'Payer name must be 80 characters or less'));
+    }
 
     const shareCount = Number(shares);
     if (!Number.isInteger(shareCount) || shareCount < 1) {
@@ -254,6 +257,20 @@ export async function payGangShares(req, res, next) {
       return next(createError(400, 'This gang booking is no longer accepting payments'));
     }
 
+    const openClaims = await SeatClaim.find({
+      gang: gang._id,
+      holdId: `gang_${gang._id}`,
+      status: 'held',
+      expiresAt: { $gt: now },
+    })
+      .sort({ seat: 1 })
+      .limit(shareCount)
+      .select('_id');
+
+    if (openClaims.length < shareCount) {
+      return next(createError(409, 'Not enough open shares remaining'));
+    }
+
     const show = await Show.findById(gang.show);
     if (!show) {
       return next(createError(404, 'Show not found'));
@@ -265,11 +282,11 @@ export async function payGangShares(req, res, next) {
     );
     const reservedSeats = [];
 
-    // Reserve seats one by one atomically; roll back all if fewer than requested are open.
-    for (let i = 0; i < shareCount; i += 1) {
+    // Reserve in sorted seat order so competing requests contend on the first seat instead of deadlocking.
+    for (const candidate of openClaims) {
       const claimed = await SeatClaim.findOneAndUpdate(
         {
-          gang: gang._id,
+          _id: candidate._id,
           holdId: `gang_${gang._id}`,
           status: 'held',
           expiresAt: { $gt: now },
@@ -302,6 +319,7 @@ export async function payGangShares(req, res, next) {
     }
 
     const amount = reservedSeats.length * show.price;
+    const releaseSecret = crypto.randomBytes(16).toString('hex');
     const booking = await Booking.create({
       user: req.user?._id || null,
       payerName: payerName.trim(),
@@ -312,6 +330,7 @@ export async function payGangShares(req, res, next) {
       holdId,
       status: 'pending',
       paymentExpiresAt: reservationExpiresAt,
+      releaseSecret,
     });
 
     if (process.env.PAYMENT_MODE === 'turrantpe') {
@@ -336,12 +355,14 @@ export async function payGangShares(req, res, next) {
       return res.status(201).json({
         booking,
         checkoutUrl: booking.checkoutUrl,
+        releaseSecret,
       });
     }
 
     res.status(201).json({
       booking,
       checkoutUrl: null,
+      releaseSecret,
     });
   } catch (error) {
     next(error);
@@ -350,7 +371,10 @@ export async function payGangShares(req, res, next) {
 
 export async function mockPayGangBooking(req, res, next) {
   try {
-    if (process.env.PAYMENT_MODE !== 'mock') {
+    if (
+      process.env.PAYMENT_MODE !== 'mock' ||
+      process.env.NODE_ENV === 'production'
+    ) {
       return next(createError(403, 'Mock payments are disabled'));
     }
 
@@ -519,9 +543,13 @@ export async function releaseGangReservation(req, res, next) {
     const booking = await Booking.findOne({
       _id: req.params.bookingId,
       gang: gang._id,
-    });
+    }).select('+releaseSecret');
     if (!booking) {
       return next(createError(404, 'Reservation not found'));
+    }
+
+    if (!keysMatch(booking.releaseSecret, req.body?.releaseSecret)) {
+      return next(createError(403, 'Invalid or missing release secret'));
     }
 
     if (process.env.PAYMENT_MODE === 'turrantpe' && booking.paymentRef) {
